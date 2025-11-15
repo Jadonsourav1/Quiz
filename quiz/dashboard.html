@@ -1,0 +1,389 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <!-- Basic HTML setup -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quizzy</title>
+    <link rel="stylesheet" href="style.css">
+
+    <!-- Internal CSS styling -->
+    <style>
+        /* Body styling */
+        body {
+            font-family: cursive;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* Navbar styling */
+        #navbar {
+            background-color: #6b2a2a;
+            overflow: hidden;
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 16px;
+            height: 70px;
+        }
+
+        /* Logo image styling (not currently used) */
+        #navbar img {
+            height: 50px;
+            margin-right: auto;
+        }
+
+        /* Navbar links */
+        #navbar a {
+            color: white;
+            text-align: center;
+            padding: 14px 16px;
+            text-decoration: none;
+        }
+
+        /* Hover effect on navbar links */
+        #navbar a:hover {
+            color: red;
+        }
+
+        /* Quizzy title styling */
+        #navbar a.icon {
+            font-size: 25px;
+            font-family: cursive;
+            margin-bottom: 4px;
+            color: blueviolet;
+        }
+
+        /* Dropdown subject selector */
+        .dropdown {
+            display: inline-block;
+        }
+
+        /* Subject button inside dropdown */
+        .dropbtn {
+            background-color: #6b2a2a;
+            color: white;
+            padding: 14px 16px;
+            font-size: 16px;
+            border: none;
+            cursor: pointer;
+            font-family: cursive;
+            margin: 10px;
+        }
+
+        .dropbtn:hover {
+            color: #ff0000;
+        }
+
+        /* Dropdown content hidden initially */
+        .dropdown-content {
+            display: none;
+            position: absolute;
+            background-color: #000000;
+            min-width: 160px;
+            z-index: 1;
+        }
+
+        /* Links inside dropdown */
+        .dropdown-content a {
+            color: white;
+            padding: 12px 16px;
+            display: block;
+            text-decoration: none;
+        }
+
+        .dropdown-content a:hover {
+            background-color: #333;
+        }
+
+        /* Show dropdown on hover */
+        .dropdown:hover .dropdown-content {
+            display: block;
+        }
+
+        /* Common container styling */
+        #intro-container, #quiz-container, #result-container, #feedback-form {
+            max-width: 600px;
+            margin: 20px auto;
+            padding: 20px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        /* Option buttons */
+        .option {
+            padding: 10px;
+            margin: 5px;
+            cursor: pointer;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            transition: background-color 0.3s ease;
+        }
+
+        /* Correct/incorrect color feedback */
+        .correct {
+            background-color: #7FFF00;
+        }
+
+        .incorrect {
+            background-color: #ff0000;
+        }
+
+        /* General button styling */
+        button {
+            padding: 10px;
+            margin-top: 10px;
+            cursor: pointer;
+            background: red;
+            border-radius: 20%;
+            color: white;
+            border: none;
+        }
+
+        /* Feedback textarea */
+        #feedback-textarea {
+            width: 100%;
+            height: 100px;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Top Navigation Bar -->
+    <div id="navbar">
+        <a class="icon" href="#">Quizzy</a>
+        <a href="#">Home</a>
+        <a href="#">Contact Us</a>
+        <a href="#">About Us</a>
+
+        <!-- Subject dropdown -->
+        <div class="dropdown">
+            <button class="dropbtn">Subjects</button>
+            <div class="dropdown-content">
+                <a href="#" onclick="setSubject('java')">Java</a>
+                <a href="#" onclick="setSubject('python')">Python</a>
+            </div>
+        </div>
+
+        <!-- Logout button -->
+        <button><a href="logout.php?logout=true" style="color:white; text-decoration:none;">Logout</a></button>
+    </div>
+
+    <!-- Intro section before starting quiz -->
+    <div id="intro-container">
+        <h1>Welcome to Quizzy!</h1>
+        <p>Test your knowledge with our quiz. Answer questions from various subjects.</p>
+        <button id="start-button" onclick="startQuiz()">Start Quiz</button>
+    </div>
+
+    <!-- Quiz container shown after starting -->
+    <div id="quiz-container" style="display: none;">
+        <h1>Quiz</h1>
+        <div id="question-container"></div>
+        <div id="options-container"></div>
+        <div id="timer-container">
+            <p>Time Left: <span id="timer-display"></span></p>
+        </div>
+    </div>
+
+    <!-- Result section after quiz ends -->
+    <div id="result-container" style="display: none;">
+        <h2>Quiz completed!</h2>
+        <p id="result"></p>
+        <button onclick="startQuiz()">Restart Quiz</button>
+
+        <!-- Feedback form -->
+        <div id="feedback-form">
+            <h2>Feedback</h2>
+            <p>We'd love to hear your thoughts! Please provide any feedback or suggestions:</p>
+            <textarea id="feedback-textarea"></textarea>
+            <button onclick="submitFeedback()">Submit Feedback</button>
+        </div>
+    </div>
+
+    <!-- JavaScript section -->
+    <script>
+        let timer;                          // Holds the interval timer
+        let timeRemaining = 30;             // Time per question
+        let selectedSubject = 'java';       // Default subject
+        let questions = [];                 // Will hold questions of selected subject
+        let currentQuestionIndex = 0;       // Tracks current question
+        let correctAnswers = 0;             // Score counter
+        let quizStarted = false;            // To prevent multiple click issues
+
+        // Question bank
+        const subjects = {
+            java: [
+                {
+                    question: 'What is the main purpose of the "static" keyword in Java?',
+                    options: [
+                        'To declare a constant variable',
+                        'To define a method that belongs to the class rather than an instance of the class',
+                        'To create an object of a class',
+                        'To make a variable thread-safe'
+                    ],
+                    correctOption: 'To define a method that belongs to the class rather than an instance of the class'
+                },
+                {
+                    question: 'What is the difference between "ArrayList" and "LinkedList" in Java?',
+                    options: [
+                        'ArrayList is a resizable array, and LinkedList is a doubly linked list.',
+                        'ArrayList allows fast random access, while LinkedList allows fast insertion and deletion.',
+                        'Both ArrayList and LinkedList have the same performance characteristics.',
+                        'ArrayList is synchronized, and LinkedList is not synchronized.'
+                    ],
+                    correctOption: 'ArrayList allows fast random access, while LinkedList allows fast insertion and deletion.'
+                }
+            ],
+            python: [
+                {
+                    question: 'What is the output of the following code snippet: print(2 ** 3)?',
+                    options: ['6', '8', '9', 'None'],
+                    correctOption: '8'
+                },
+                {
+                    question: 'How do you insert an element into a set in Python?',
+                    options: ['set.insert(element)', 'set.add(element)', 'set.append(element)', 'set.push(element)'],
+                    correctOption: 'set.add(element)'
+                }
+            ]
+        };
+
+        // Get references to HTML elements
+        const introContainer = document.getElementById('intro-container');
+        const quizContainer = document.getElementById('quiz-container');
+        const questionContainer = document.getElementById('question-container');
+        const optionsContainer = document.getElementById('options-container');
+        const timerDisplay = document.getElementById('timer-display');
+        const resultContainer = document.getElementById('result-container');
+        const resultParagraph = document.getElementById('result');
+
+        // Set subject when selected from dropdown
+        function setSubject(subject) {
+            selectedSubject = subject;
+            questions = subjects[selectedSubject];  // Load relevant questions
+            currentQuestionIndex = 0;
+            correctAnswers = 0;
+            quizStarted = false;
+            introContainer.style.display = 'block';
+            quizContainer.style.display = 'none';
+            resultContainer.style.display = 'none';
+            document.getElementById('timer-container').style.display = 'none'; // Hide timer
+            alert("Subject set to " + subject.toUpperCase());
+        }
+
+        // Starts the quiz
+        function startQuiz() {
+            questions = subjects[selectedSubject];
+            introContainer.style.display = 'none';
+            quizContainer.style.display = 'block';
+            resultContainer.style.display = 'none';
+            currentQuestionIndex = 0;
+            correctAnswers = 0;
+            quizStarted = true;
+            timeRemaining = 30;
+            document.getElementById('timer-container').style.display = 'block';
+            updateTimerDisplay();
+            startTimer();
+            displayQuestion();
+        }
+
+        // Starts the timer
+        function startTimer() {
+            clearInterval(timer); // Clear any previous timer
+            timer = setInterval(() => {
+                timeRemaining--;
+                updateTimerDisplay();
+                if (timeRemaining <= 0) {
+                    clearInterval(timer);
+                    showResult();
+                }
+            }, 1000);
+        }
+
+        // Updates the timer on screen
+        function updateTimerDisplay() {
+            const minutes = Math.floor(timeRemaining / 60);
+            const seconds = timeRemaining % 60;
+            timerDisplay.textContent = `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+        }
+
+        // Displays the current question and options
+        function displayQuestion() {
+            const question = questions[currentQuestionIndex];
+            questionContainer.textContent = question.question;
+            optionsContainer.innerHTML = '';
+
+            question.options.forEach(option => {
+                const optionElement = document.createElement('div');
+                optionElement.className = 'option';
+                optionElement.textContent = option;
+                optionElement.addEventListener('click', () => handleOptionClick(option, optionElement));
+                optionsContainer.appendChild(optionElement);
+            });
+        }
+
+        // Handles the user clicking an option
+        function handleOptionClick(selectedOption, element) {
+            if (!quizStarted) return; // Prevent double-clicks
+            quizStarted = false;
+
+            const question = questions[currentQuestionIndex];
+            const options = document.querySelectorAll('.option');
+
+            if (selectedOption === question.correctOption) {
+                correctAnswers++;
+                element.classList.add('correct');
+            } else {
+                element.classList.add('incorrect');
+                options.forEach(opt => {
+                    if (opt.textContent === question.correctOption) {
+                        opt.classList.add('correct');
+                    }
+                });
+            }
+
+            // Disable all options
+            options.forEach(opt => opt.style.pointerEvents = 'none');
+
+            clearInterval(timer);
+
+            // Load next question after 1 second
+            setTimeout(() => {
+                currentQuestionIndex++;
+                if (currentQuestionIndex < questions.length) {
+                    timeRemaining = 30;
+                    quizStarted = true;
+                    updateTimerDisplay();
+                    startTimer();
+                    displayQuestion();
+                } else {
+                    showResult();
+                }
+            }, 1000);
+        }
+
+        // Shows the final score
+        function showResult() {
+            quizContainer.style.display = 'none';
+            resultContainer.style.display = 'block';
+            document.getElementById('timer-container').style.display = 'none';
+            resultParagraph.textContent = `You got ${correctAnswers} out of ${questions.length} questions correct!`;
+        }
+
+        // Handles feedback submission
+        function submitFeedback() {
+            const feedback = document.getElementById('feedback-textarea').value;
+            alert("Thank you for your feedback!");
+            document.getElementById('feedback-textarea').value = '';
+        }
+
+        // Initial display setup
+        updateTimerDisplay();
+    </script>
+</body>
+</html>
